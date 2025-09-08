@@ -51,8 +51,6 @@ class CNNFromSpec(nn.Module):
         layers = []
         cur_ch = in_ch
         for tup in spec:
-            # cũ: (out_ch, kernel, pool)
-            # mới: (out_ch, kernel, pool, block_type)
             if len(tup) == 3:
                 out_ch, kernel, pool = tup
                 block_type = "basic"
@@ -99,13 +97,27 @@ class CNNFromSpec(nn.Module):
         x = self.classifier(x)
         return x
 
+# === Pretrained backbone helpers ===
+
 def get_resnet50(num_classes=3, pretrained=False):
-    model = tvmodels.resnet50(pretrained=pretrained)
+    if pretrained:
+        try:
+            model = tvmodels.resnet50(weights=tvmodels.ResNet50_Weights.IMAGENET1K_V1)
+        except Exception:
+            model = tvmodels.resnet50(pretrained=True)
+    else:
+        model = tvmodels.resnet50(weights=None)
     in_feat = model.fc.in_features
     model.fc = nn.Linear(in_feat, num_classes)
     return model
 
 def get_mobilenet_v2(num_classes=3, pretrained=False):
-    model = tvmodels.mobilenet_v2(pretrained=pretrained)
+    if pretrained:
+        try:
+            model = tvmodels.mobilenet_v2(weights=tvmodels.MobileNet_V2_Weights.IMAGENET1K_V1)
+        except Exception:
+            model = tvmodels.mobilenet_v2(pretrained=True)
+    else:
+        model = tvmodels.mobilenet_v2(weights=None)
     model.classifier[-1] = nn.Linear(model.last_channel, num_classes)
     return model
