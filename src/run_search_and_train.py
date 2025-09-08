@@ -12,9 +12,6 @@ from utils import measure_model_complexity, measure_inference_time
 from distill import distill_train
 import torchvision.models as tv
 import torch.nn.utils.prune as prune
-import warnings
-warnings.filterwarnings("ignore", category=UserWarning)
-warnings.filterwarnings("ignore", category=FutureWarning)
 
 def do_prune(model, amount=0.2):
     print(f"Pruning {amount*100:.1f}% weights in Conv2d/Linear...")
@@ -222,8 +219,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--data_root", type=str, default="../Data")
     parser.add_argument("--device", type=str, default="cuda")
-    parser.add_argument("--img_size", type=int, default=224)
-    parser.add_argument("--batch_size", type=int, default=64)
+    parser.add_argument("--img_size", type=int, default=128)
+    parser.add_argument("--batch_size", type=int, default=32)
     parser.add_argument("--valid_split", type=float, default=0.125)
     parser.add_argument("--test_split", type=float, default=0.125)
     parser.add_argument("--q_episodes", type=int, default=20)
@@ -234,7 +231,7 @@ if __name__ == "__main__":
     parser.add_argument("--nas_use_depthwise", action="store_true", help="Dùng depthwise separable convolution trong NAS")
     parser.add_argument("--nas_dropout", type=float, default=0.1, help="Dropout rate cho các NAS model")
     parser.add_argument("--resnet_variant", type=str, default="resnet50", choices=["resnet18","resnet50","mobilenet_v2"])
-    parser.add_argument("--resnet_epochs", type=int, default=100)   # Teacher ResNet train lâu hơn → >95% acc
+    parser.add_argument("--resnet_epochs", type=int, default=80)   # Teacher ResNet train lâu hơn → >95% acc
     parser.add_argument("--final_epochs", type=int, default=80)     # Student KD retrain lâu hơn
     parser.add_argument("--do_kd", action="store_true")
     parser.add_argument("--kd_T", type=float, default=3.0)          # nhiệt độ KD
