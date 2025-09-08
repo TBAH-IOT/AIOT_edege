@@ -12,6 +12,8 @@ from utils import measure_model_complexity, measure_inference_time
 from distill import distill_train
 import torchvision.models as tv
 import torch.nn.utils.prune as prune
+import warnings
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 def do_prune(model, amount=0.2):
     print(f"Pruning {amount*100:.1f}% weights in Conv2d/Linear...")
