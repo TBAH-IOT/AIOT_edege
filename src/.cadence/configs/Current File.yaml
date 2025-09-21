@@ -1,0 +1,46 @@
+project_name: Default
+working_dir: "."
+cmd:
+- python run_search_and_train.py
+provisioning:
+  gpu_type: h100
+  gpu_count: 1
+  cpu_count: 20
+  ram: 160
+  blank: false
+teamcity:
+  url: https://api.cadence.jetbrains.com
+  build_conf_id: A3afb8582aa146719f935f2e6e31ad36_JetTrain
+env:
+  variables:
+    PYTHONUNBUFFERED: "1"
+  python:
+    version: 3.13.7
+  secrets:
+    variables: {}
+    ssh_keys: []
+  aws:
+    sync_config: false
+    sync_credentials: false
+    sync_cache: false
+project_sync:
+  local:
+    root: "."
+    storage_name: Cadence Storage
+    uri: ""
+    exclude: []
+    include: []
+    sync_back: false
+    snapshots: true
+    storage_type: DEFAULT
+inputs: []
+outputs:
+- type: OUTPUT
+  storage_name: Cadence Storage
+  uri: ""
+  path: "."
+  acceleration: false
+  storage_type: DEFAULT
+mounts: []
+storages: []
+description: ""

@@ -3,6 +3,7 @@ import random
 from collections import Counter, defaultdict
 from torchvision import datasets, transforms
 from torch.utils.data import DataLoader, random_split, Subset, ConcatDataset
+import torch
 import shutil
 
 def _count_classes_in_folder(folder_path):
@@ -198,7 +199,7 @@ def make_loaders(data_root,
     except Exception:
         class_names = None
     if class_names is None:
-        try:
+        try:    
             tmp = datasets.ImageFolder(train_dir)
             class_names = tmp.classes
         except Exception:

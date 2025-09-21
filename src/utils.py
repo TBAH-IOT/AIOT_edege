@@ -1,28 +1,42 @@
 import torch
 import time
+import warnings
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 def measure_model_complexity(model, input_size=(3,128,128), device="cpu"):
     """
-    Returns (flops, params, mem_bytes).
-    Uses ptflops or thop as fallback; returns -1 if not available.
+    Trả về (flops, params, mem_bytes).
+    Hỗ trợ NAS block: basic, se, shuffle, att.
+    Thử đo bằng thop trước, fallback ptflops, nếu vẫn fail trả về -1
     """
     model = model.to(device)
+    flops = -1.0
+    params = sum(p.numel() for p in model.parameters())
+    mem_bytes = params * 4  # giả sử float32
+
+    dummy_input = torch.randn(1, *input_size).to(device)
+
+    # Thử thop
     try:
-        from ptflops import get_model_complexity_info
-        macs, params = get_model_complexity_info(model, input_size, as_strings=False, print_per_layer_stat=False)
-        flops = float(macs)
-    except Exception:
+        from thop import profile
+        flops, _ = profile(model, inputs=(dummy_input,), verbose=False)
+    except Exception as e:
+        # fallback ptflops
         try:
-            from thop import profile
-            dummy = torch.randn(1, *input_size).to(device)
-            flops, params = profile(model, inputs=(dummy,), verbose=False)
-        except Exception:
-            params = sum(p.numel() for p in model.parameters())
+            from ptflops import get_model_complexity_info
+            macs, _ = get_model_complexity_info(
+                model, input_size, as_strings=False, print_per_layer_stat=False
+            )
+            flops = float(macs)
+        except Exception as e2:
+            print("[WARNING] Cannot measure FLOPs:", e, e2)
             flops = -1.0
-    mem_bytes = sum(p.numel() for p in model.parameters()) * 4
+
     return float(flops), int(params), int(mem_bytes)
 
+
 def print_model_summary(model, input_size=(3,128,128), device="cpu"):
+    """In summary model"""
     try:
         from torchsummary import summary
         model = model.to(device)
@@ -31,12 +45,10 @@ def print_model_summary(model, input_size=(3,128,128), device="cpu"):
         print("torchsummary not available:", e)
         print(model)
 
+
 def measure_inference_time(model, dataloader, device="cpu", warmup=1, repeats=1):
     """
-    Measure average inference time per sample (seconds).
-    - warmup: number of warm-up batches to skip measurement (for GPU warmup).
-    - repeats: run whole dataset repeats times to average.
-    Returns avg_time_per_sample (sec).
+    Đo thời gian inference trung bình mỗi sample.
     """
     model = model.to(device)
     model.eval()
@@ -52,23 +64,23 @@ def measure_inference_time(model, dataloader, device="cpu", warmup=1, repeats=1)
                 _ = model(xb)
             except StopIteration:
                 break
-        for r in range(repeats):
+        # đo chính thức
+        for _ in range(repeats):
             for xb, _ in dataloader:
                 xb = xb.to(device)
                 t0 = time.time()
                 _ = model(xb)
-                torch.cuda.synchronize() if device != "cpu" and torch.cuda.is_available() else None
+                if device != "cpu" and torch.cuda.is_available():
+                    torch.cuda.synchronize()
                 t1 = time.time()
-                batch_time = t1 - t0
-                batch_size = xb.size(0)
-                total_time += batch_time
-                total_samples += batch_size
-    avg = total_time / total_samples if total_samples>0 else float('inf')
-    return avg
+                total_time += t1 - t0
+                total_samples += xb.size(0)
+    return total_time / total_samples if total_samples > 0 else float('inf')
 
-def export_onnx(model, sample_input, onnx_path="model.onnx", num_classes=3, dynamic_batch=True):
+
+def export_onnx(model, sample_input, onnx_path="model.onnx", dynamic_batch=True):
     """
-    Xuất model sang ONNX, mặc định fold BatchNorm nếu model.eval().
+    Xuất model sang ONNX.
     """
     model.eval()
     torch.onnx.export(
@@ -79,6 +91,7 @@ def export_onnx(model, sample_input, onnx_path="model.onnx", num_classes=3, dyna
         opset_version=12
     )
     print(f"Exported model to {onnx_path}")
+
 
 def onnx_infer(onnx_path, sample_input):
     """
@@ -92,3 +105,28 @@ def onnx_infer(onnx_path, sample_input):
     ort_inputs = {'input': sample_input.cpu().numpy()}
     ort_outs = ort_session.run(None, ort_inputs)
     return ort_outs[0]
+
+
+def save_checkpoint(model, optimizer, epoch, path="checkpoint.pth"):
+    """
+    Lưu checkpoint PyTorch
+    """
+    torch.save({
+        'epoch': epoch,
+        'model_state_dict': model.state_dict(),
+        'optimizer_state_dict': optimizer.state_dict(),
+    }, path)
+    print(f"Checkpoint saved to {path}")
+
+
+def load_checkpoint(model, optimizer=None, path="checkpoint.pth", device="cpu"):
+    """
+    Load checkpoint PyTorch
+    """
+    checkpoint = torch.load(path, map_location=device)
+    model.load_state_dict(checkpoint['model_state_dict'])
+    if optimizer is not None:
+        optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
+    epoch = checkpoint.get('epoch', 0)
+    print(f"Checkpoint loaded from {path}, epoch={epoch}")
+    return model, optimizer, epoch
